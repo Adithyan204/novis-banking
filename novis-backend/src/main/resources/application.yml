@@ -9,13 +9,32 @@ management:
   endpoints:
     web:
       exposure:
-        include: "*"
+        # Only health/info are exposed. "*" leaked env vars, beans and heap dumps.
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
 jwt:
+  # Dev-only key. The prod profile below requires JWT_SECRET from the environment.
   secret: YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXoxMjM0NTY3ODkwYWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXoxMg==
   access-token-expiry: 900000
   refresh-token-expiry: 604800000
 kyc:
   upload-dir: ./uploads/kyc
+novis:
+  cors:
+    # Comma-separated. Wildcards allowed, e.g. https://novis-banking-*.vercel.app
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  demo:
+    # Creates ready-to-use demo accounts on startup (idempotent, safe on every restart).
+    seed-enabled: ${DEMO_SEED_ENABLED:true}
+    opening-balance: ${DEMO_OPENING_BALANCE:25000}
+    customer-name: ${DEMO_CUSTOMER_NAME:Adithyan Menon}
+    customer-email: ${DEMO_CUSTOMER_EMAIL:adithyan@novis.com}
+    customer-password: ${DEMO_CUSTOMER_PASSWORD:Demo1234!}
+    admin-name: ${DEMO_ADMIN_NAME:Admin User}
+    admin-email: ${DEMO_ADMIN_EMAIL:admin@novis.com}
+    admin-password: ${DEMO_ADMIN_PASSWORD:Admin1234!}
 ---
 spring:
   config:
@@ -48,20 +67,31 @@ spring:
     activate:
       on-profile: prod
   datasource:
+    # Set DATABASE_URL to a persistent database, e.g. Neon Postgres:
+    #   jdbc:postgresql://<host>/<db>?sslmode=require
+    # The JDBC driver and Hibernate dialect are detected from the URL.
+    # Without DATABASE_URL the app still starts on in-memory H2 (data lost on restart).
     url: ${DATABASE_URL:jdbc:h2:mem:novisdb;MODE=MySQL;DB_CLOSE_DELAY=-1}
     username: ${DATABASE_USERNAME:sa}
     password: ${DATABASE_PASSWORD:}
-    driver-class-name: ${DATABASE_DRIVER:org.h2.Driver}
+    hikari:
+      # Small pool: free-tier databases cap connections.
+      maximum-pool-size: ${DB_POOL_SIZE:5}
   jpa:
-    database-platform: ${JPA_PLATFORM:org.hibernate.dialect.H2Dialect}
     hibernate:
-      ddl-auto: validate
+      # Flyway owns the schema in production.
+      ddl-auto: none
     show-sql: false
   flyway:
+    # Uses the main datasource. Vendor-specific scripts are picked in FlywayVendorConfig.
     enabled: true
-    url: ${DATABASE_URL:jdbc:h2:mem:novisdb;MODE=MySQL;DB_CLOSE_DELAY=-1}
-    user: ${DATABASE_USERNAME:sa}
-    password: ${DATABASE_PASSWORD:}
   h2:
     console:
       enabled: false
+jwt:
+  # Required in production. No default, so the app refuses to start without it.
+  secret: ${JWT_SECRET}
+novis:
+  demo:
+    # No default admin password in production: set DEMO_ADMIN_PASSWORD, or the admin is not created.
+    admin-password: ${DEMO_ADMIN_PASSWORD:}

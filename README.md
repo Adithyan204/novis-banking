@@ -5,7 +5,7 @@
 ![Stack](https://img.shields.io/badge/Backend-Spring%20Boot%203.3-green?style=flat-square&logo=spring)
 ![Stack](https://img.shields.io/badge/Frontend-React%2018%20%2B%20TypeScript-blue?style=flat-square&logo=react)
 ![Stack](https://img.shields.io/badge/Auth-JWT%20%2B%20MFA-orange?style=flat-square)
-![Stack](https://img.shields.io/badge/Database-H2%20%2F%20MySQL-red?style=flat-square)
+![Stack](https://img.shields.io/badge/Database-H2%20%2F%20MySQL%20%2F%20PostgreSQL-red?style=flat-square)
 
 ---
 
@@ -70,7 +70,7 @@ Most student banking projects treat balance as a mutable number and transfers as
 - **Spring Security 6** (JWT stateless)
 - **Spring Data JPA** + Hibernate
 - **Flyway** migrations (V1–V4)
-- **H2** (dev, in-memory) / **MySQL** (prod)
+- **H2** (dev, in-memory) / **MySQL** (docker-compose) / **PostgreSQL** (hosted, Neon)
 - **jjwt 0.12** for JWT signing
 
 ### Frontend
@@ -109,11 +109,18 @@ npm run dev
 ```
 
 ### Demo Accounts
-Register via the UI, then use H2 console to promote:
-```sql
-UPDATE users SET role='ADMIN', kyc_status='VERIFIED' WHERE email='admin@example.com';
-UPDATE users SET kyc_status='VERIFIED' WHERE email='user@example.com';
-```
+Created automatically on startup, already KYC-verified and funded with a 25,000 USD opening deposit
+posted through the ledger. No SQL needed.
+
+| Role | Email | Password |
+|------|-------|----------|
+| Customer | `adithyan@novis.com` | `Demo1234!` |
+| Admin | `admin@novis.com` | `Admin1234!` locally; in production, the value of `DEMO_ADMIN_PASSWORD` |
+
+Configure with the `DEMO_*` environment variables in `application.yml`, or disable with `DEMO_SEED_ENABLED=false`.
+
+### Deploying
+See [docs/deployment.md](docs/deployment.md) (Render + Neon Postgres + Vercel, all free tier).
 
 ---
 

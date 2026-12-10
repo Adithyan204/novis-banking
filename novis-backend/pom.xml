@@ -16,7 +16,10 @@
     <description>Novis Banking Application</description>
     <properties>
         <java.version>21</java.version>
-            </properties>
+        <!-- Lets Mockito's Byte Buddy mock classes when tests run on a JDK newer than it
+             officially supports (e.g. Java 25/26 on macOS). Harmless on Java 21. -->
+        <argLine>-Dnet.bytebuddy.experimental=true</argLine>
+    </properties>
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -55,6 +58,16 @@
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-mysql</artifactId>
+        </dependency>
+        <!-- PostgreSQL support for hosted production databases (e.g. Neon free tier) -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
         <dependency>
             <groupId>io.jsonwebtoken</groupId>

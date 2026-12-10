@@ -7,6 +7,10 @@ import { Input } from '../../components/Input';
 import { Alert } from '../../components/Alert';
 import { Shield } from 'lucide-react';
 
+// Public demo customer, created automatically by the backend on startup.
+const DEMO_EMAIL = import.meta.env.VITE_DEMO_EMAIL || 'adithyan@novis.com';
+const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD || 'Demo1234!';
+
 export const LoginPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -47,6 +51,19 @@ export const LoginPage = () => {
           <div className="space-y-4">
             <Input label="Email address" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
             <Input label="Password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          <div className="rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-sm text-indigo-900">
+            <p className="font-medium">Just looking around?</p>
+            <p className="mt-1 text-indigo-800">
+              Demo customer: <span className="font-mono">{DEMO_EMAIL}</span> / <span className="font-mono">{DEMO_PASSWORD}</span>
+            </p>
+            <button
+              type="button"
+              className="mt-2 font-medium text-indigo-600 hover:text-indigo-500"
+              onClick={() => { setEmail(DEMO_EMAIL); setPassword(DEMO_PASSWORD); }}
+            >
+              Fill in demo account
+            </button>
           </div>
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? 'Signing in...' : 'Sign in'}

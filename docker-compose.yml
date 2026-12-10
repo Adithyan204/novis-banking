@@ -40,6 +40,9 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/novisdb?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: novis
       SPRING_DATASOURCE_PASSWORD: novis_pass
+      # Local-only key for docker-compose. Never reuse it on a public deployment.
+      JWT_SECRET: bG9jYWwtZG9ja2VyLW9ubHktbm90LWZvci1wcm9kdWN0aW9uLXVzZS0xMjM0NTY=
+      DEMO_ADMIN_PASSWORD: Admin1234!
     depends_on:
       mysql:
         condition: service_healthy
