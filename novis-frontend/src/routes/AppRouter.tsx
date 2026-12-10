@@ -14,6 +14,7 @@ import { ReconciliationPage } from '../features/admin/ReconciliationPage';
 import { ProfilePage } from '../features/profile/ProfilePage';
 import { TransactionsPage } from '../features/transactions/TransactionsPage';
 import { NotificationsPage } from '../features/notifications/NotificationsPage';
+import { AddMoneyPage } from '../features/payments/AddMoneyPage';
 
 export const AppRouter = () => {
   return (
@@ -26,6 +27,7 @@ export const AppRouter = () => {
       <Route element={<PrivateRoute />}>
         <Route path="/dashboard"     element={<DashboardPage />} />
         <Route path="/transfer"      element={<TransferPage />} />
+        <Route path="/add-money"     element={<AddMoneyPage />} />
         <Route path="/transactions"  element={<TransactionsPage />} />
         <Route path="/kyc"           element={<KycPage />} />
         <Route path="/profile"       element={<ProfilePage />} />

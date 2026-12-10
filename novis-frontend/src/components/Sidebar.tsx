@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Shield, LayoutDashboard, Send, FileCheck, Users, AlertTriangle, FileSpreadsheet, LogOut, History, Bell } from 'lucide-react';
+import { Shield, LayoutDashboard, Send, FileCheck, Users, AlertTriangle, FileSpreadsheet, LogOut, History, Bell, Wallet } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
 export const Sidebar: React.FC = () => {
@@ -9,6 +9,7 @@ export const Sidebar: React.FC = () => {
 
   const navItems = [
     { name: 'Dashboard',      path: '/dashboard',     icon: LayoutDashboard },
+    { name: 'Add Money',      path: '/add-money',     icon: Wallet },
     { name: 'Transfer',       path: '/transfer',      icon: Send },
     { name: 'Transactions',   path: '/transactions',  icon: History },
     { name: 'KYC Status',     path: '/kyc',           icon: FileCheck },

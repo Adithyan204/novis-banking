@@ -69,6 +69,24 @@ The frontend calls `/api` on Vercel, which `vercel.json` forwards to Render, so 
 `VITE_API_BASE_URL`. Setting `VITE_API_BASE_URL` makes the browser call Render directly instead, which
 needs `CORS_ALLOWED_ORIGINS`, but copes better when Render is waking up.
 
+## 5. "Add money" with Razorpay (test mode)
+
+No real money moves. Live keys (`rzp_live_...`) are refused by the backend on purpose:
+holding real customer money needs an RBI licence or a licensed partner bank.
+
+1. Sign up at razorpay.com. You can use test mode without completing business verification.
+2. Make sure the dashboard is in **Test Mode** (toggle at the top).
+3. **Account & Settings → API Keys → Generate Test Key.** Copy the Key ID (`rzp_test_...`) and Key Secret.
+4. In Render → Environment, add `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`, then save and deploy.
+5. Optional backup path: **Account & Settings → Webhooks → Add New Webhook** (in test mode)
+   - URL: `https://novis-banking.onrender.com/api/payments/razorpay/webhook`
+   - Secret: any long random string, also set as `RAZORPAY_WEBHOOK_SECRET` in Render
+   - Events: `payment.captured` and `order.paid`
+6. Log in with a KYC-verified user → **Add Money** → pay with Razorpay's test card, UPI or netbanking option.
+
+Rupees paid are credited in the account's currency (USD) at `INR_PER_USD` (default 83.5).
+Each Razorpay order is credited exactly once, even if both the browser and the webhook report it.
+
 ## Troubleshooting
 
 | Symptom | Cause / fix |
@@ -77,6 +95,7 @@ needs `CORS_ALLOWED_ORIGINS`, but copes better when Render is waking up.
 | `Network Error` / CORS error in the browser console | Vercel URL missing from `CORS_ALLOWED_ORIGINS` (no trailing slash needed) |
 | `ADMIN admin@novis.com not created: no password configured` | Set `DEMO_ADMIN_PASSWORD` and redeploy |
 | Data disappears after restart | `DATABASE_URL` not set, so the app fell back to in-memory H2 |
+| "Add money is not switched on" | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` missing on Render, or a live key was used |
 | First page load is slow | Render free tier was asleep; wait ~1 minute |
 
 ## Known limitation

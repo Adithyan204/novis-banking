@@ -4,7 +4,7 @@ import com.novis.account.entity.Account;
 import com.novis.account.repository.AccountRepository;
 import com.novis.auth.entity.User;
 import com.novis.auth.repository.UserRepository;
-import com.novis.transaction.service.OpeningDepositService;
+import com.novis.transaction.service.DepositService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,7 +37,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     private final UserRepository userRepository;
     private final AccountRepository accountRepository;
-    private final OpeningDepositService openingDepositService;
+    private final DepositService depositService;
     private final PasswordEncoder passwordEncoder;
 
     @Value("${novis.demo.opening-balance:25000}")
@@ -57,11 +57,11 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     public DemoDataSeeder(UserRepository userRepository,
                           AccountRepository accountRepository,
-                          OpeningDepositService openingDepositService,
+                          DepositService depositService,
                           PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.accountRepository = accountRepository;
-        this.openingDepositService = openingDepositService;
+        this.depositService = depositService;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -102,7 +102,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         }
 
         Account account = ensureCheckingAccount(user);
-        openingDepositService.postOpeningDeposit(user, account, openingBalance, "Opening deposit");
+        depositService.postOpeningDeposit(user, account, openingBalance, "Opening deposit");
     }
 
     private Account ensureCheckingAccount(User user) {

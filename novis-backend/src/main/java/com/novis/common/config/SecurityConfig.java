@@ -53,6 +53,8 @@ public class SecurityConfig {
                         .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/h2-console/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                        // Razorpay calls this server-to-server; it is verified by HMAC signature instead of a JWT.
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/payments/razorpay/webhook").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )

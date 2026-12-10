@@ -28,6 +28,16 @@ novis:
   accounts:
     # Credited to every newly registered account through the ledger. 0 disables it.
     welcome-deposit: ${WELCOME_DEPOSIT:1000}
+  payments:
+    # "Add money" via Razorpay TEST mode. Empty keys = feature hidden. Live keys (rzp_live_) are refused.
+    razorpay:
+      key-id: ${RAZORPAY_KEY_ID:}
+      key-secret: ${RAZORPAY_KEY_SECRET:}
+      webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+    # Fixed demo rate, same as the transfer page. Rupees paid are credited as USD at this rate.
+    inr-per-usd: ${INR_PER_USD:83.5}
+    min-amount-inr: 10
+    max-amount-inr: 100000
   demo:
     # Creates the admin (and, in dev, a sample customer) on startup. Idempotent, safe on every restart.
     seed-enabled: ${DEMO_SEED_ENABLED:true}

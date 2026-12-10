@@ -116,6 +116,11 @@ npm run dev
 - Running locally also creates a sample customer, `adithyan@novis.com` / `Demo1234!`. Production does not,
   unless `DEMO_CUSTOMER_EMAIL` and `DEMO_CUSTOMER_PASSWORD` are set.
 
+### Add money (Razorpay test mode)
+Customers can top up with UPI, card or netbanking through Razorpay Checkout. The backend creates the
+order, verifies Razorpay's HMAC signature (browser callback and optional webhook) and posts exactly one
+ledger deposit per order. Test keys only; no real money moves.
+
 ### Deploying
 See [docs/deployment.md](docs/deployment.md) (Render + Neon Postgres + Vercel, all free tier).
 

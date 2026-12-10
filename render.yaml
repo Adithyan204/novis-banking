@@ -24,3 +24,10 @@ services:
         sync: false
       - key: DEMO_ADMIN_PASSWORD
         sync: false
+      # "Add money" (Razorpay TEST mode). Leave empty to hide the feature.
+      - key: RAZORPAY_KEY_ID           # rzp_test_...
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET   # optional, for the webhook backup path
+        sync: false
