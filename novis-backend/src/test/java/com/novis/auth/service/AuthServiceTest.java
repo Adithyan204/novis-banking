@@ -44,6 +44,8 @@ class AuthServiceTest {
     @Mock
     private AuditService auditService;
     @Mock
+    private com.novis.transaction.service.OpeningDepositService openingDepositService;
+    @Mock
     private HttpServletRequest httpServletRequest;
 
     @InjectMocks
@@ -67,6 +69,7 @@ class AuthServiceTest {
 
         verify(userRepository).save(any(User.class));
         verify(accountRepository).save(any());
+        verify(openingDepositService).postOpeningDeposit(eq(savedUser), any(), any(), eq("Welcome deposit"));
         verify(auditService).log(eq(1L), eq("REGISTER"), eq("User"), eq(1L), anyString(), eq(httpServletRequest));
     }
 

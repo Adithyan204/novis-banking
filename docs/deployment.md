@@ -47,8 +47,7 @@ Save, then **Manual Deploy → Deploy latest commit**. In the logs you should se
 ```
 PostgreSQL detected, using migrations from classpath:db/migration-postgresql
 Successfully applied 4 migrations ...
-Demo CUSTOMER created: adithyan@novis.com
-Demo ADMIN created: admin@novis.com
+Seeded ADMIN created: admin@novis.com
 ```
 
 Check `https://novis-banking.onrender.com/actuator/health` returns `{"status":"UP"}`.
@@ -59,13 +58,16 @@ Check `https://novis-banking.onrender.com/actuator/health` returns `{"status":"U
 
 ## 4. Log in
 
-| Role | Email | Password |
-|------|-------|----------|
-| Customer | `adithyan@novis.com` | `Demo1234!` (shown on the login page) |
-| Admin | `admin@novis.com` | Your `DEMO_ADMIN_PASSWORD` |
+| Who | How |
+|-----|-----|
+| Admin | `admin@novis.com` with your `DEMO_ADMIN_PASSWORD` |
+| Customers | Register in the app; they get a 1,000 USD welcome deposit, and transfers unlock after an admin approves their KYC |
 
-Accounts are created once and survive restarts and redeploys. The seeder never overwrites a password,
-so if you change one in the app it stays changed.
+Accounts survive restarts and redeploys. The seeder never overwrites a password.
+
+The frontend calls `/api` on Vercel, which `vercel.json` forwards to Render, so it works even without
+`VITE_API_BASE_URL`. Setting `VITE_API_BASE_URL` makes the browser call Render directly instead, which
+needs `CORS_ALLOWED_ORIGINS`, but copes better when Render is waking up.
 
 ## Troubleshooting
 
@@ -73,7 +75,7 @@ so if you change one in the app it stays changed.
 |---------|-------------|
 | App won't start: `Could not resolve placeholder 'JWT_SECRET'` | `JWT_SECRET` not set on Render |
 | `Network Error` / CORS error in the browser console | Vercel URL missing from `CORS_ALLOWED_ORIGINS` (no trailing slash needed) |
-| `Demo ADMIN admin@novis.com not created: no password configured` | Set `DEMO_ADMIN_PASSWORD` and redeploy |
+| `ADMIN admin@novis.com not created: no password configured` | Set `DEMO_ADMIN_PASSWORD` and redeploy |
 | Data disappears after restart | `DATABASE_URL` not set, so the app fell back to in-memory H2 |
 | First page load is slow | Render free tier was asleep; wait ~1 minute |
 

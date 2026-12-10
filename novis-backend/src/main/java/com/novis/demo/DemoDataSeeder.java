@@ -4,10 +4,7 @@ import com.novis.account.entity.Account;
 import com.novis.account.repository.AccountRepository;
 import com.novis.auth.entity.User;
 import com.novis.auth.repository.UserRepository;
-import com.novis.transaction.entity.LedgerEntry;
-import com.novis.transaction.entity.Transaction;
-import com.novis.transaction.repository.LedgerEntryRepository;
-import com.novis.transaction.repository.TransactionRepository;
+import com.novis.transaction.service.OpeningDepositService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,25 +21,23 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * Creates the demo customer and admin on startup so the deployed app is usable
- * without anyone touching the database.
+ * Creates the bank's admin account on startup, plus an optional sample customer,
+ * so the deployed app can be operated without touching the database.
  *
  * Idempotent: on every restart it only fills in what is missing.
- *  - creates the user if absent (existing passwords are never overwritten)
- *  - makes sure the role and KYC status are right
- *  - makes sure the user has a checking account
- *  - funds that account once, through a proper ledger deposit (no editable balance)
+ *  - a user is created only when an email and a password are configured
+ *  - existing passwords are never overwritten
+ *  - the role and KYC status are corrected if needed
+ *  - each account is funded at most once, through the ledger
  */
 @Component
 @ConditionalOnProperty(prefix = "novis.demo", name = "seed-enabled", havingValue = "true", matchIfMissing = true)
 public class DemoDataSeeder implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(DemoDataSeeder.class);
-    private static final String OPENING_DEPOSIT_KEY_PREFIX = "demo-opening-deposit-";
 
     private final UserRepository userRepository;
     private final AccountRepository accountRepository;
-    private final TransactionRepository transactionRepository;
-    private final LedgerEntryRepository ledgerEntryRepository;
+    private final OpeningDepositService openingDepositService;
     private final PasswordEncoder passwordEncoder;
 
     @Value("${novis.demo.opening-balance:25000}")
@@ -62,13 +57,11 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     public DemoDataSeeder(UserRepository userRepository,
                           AccountRepository accountRepository,
-                          TransactionRepository transactionRepository,
-                          LedgerEntryRepository ledgerEntryRepository,
+                          OpeningDepositService openingDepositService,
                           PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.accountRepository = accountRepository;
-        this.transactionRepository = transactionRepository;
-        this.ledgerEntryRepository = ledgerEntryRepository;
+        this.openingDepositService = openingDepositService;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -88,8 +81,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         User user = userRepository.findByEmail(normalizedEmail).orElse(null);
         if (user == null) {
             if (isBlank(rawPassword)) {
-                log.warn("Demo {} {} not created: no password configured (set DEMO_{}_PASSWORD)",
-                        role, normalizedEmail, role.name());
+                log.warn("{} {} not created: no password configured", role, normalizedEmail);
                 return;
             }
             user = User.builder()
@@ -100,17 +92,17 @@ public class DemoDataSeeder implements ApplicationRunner {
                     .kycStatus(User.KycStatus.VERIFIED)
                     .build();
             user = userRepository.save(user);
-            log.info("Demo {} created: {}", role, normalizedEmail);
+            log.info("Seeded {} created: {}", role, normalizedEmail);
         } else if (user.getRole() != role || user.getKycStatus() != User.KycStatus.VERIFIED) {
             user.setRole(role);
             user.setKycStatus(User.KycStatus.VERIFIED);
             user.setUpdatedAt(LocalDateTime.now());
             user = userRepository.save(user);
-            log.info("Demo {} updated to role {} with verified KYC: {}", role, role, normalizedEmail);
+            log.info("Seeded {} updated with verified KYC: {}", role, normalizedEmail);
         }
 
         Account account = ensureCheckingAccount(user);
-        ensureOpeningDeposit(user, account);
+        openingDepositService.postOpeningDeposit(user, account, openingBalance, "Opening deposit");
     }
 
     private Account ensureCheckingAccount(User user) {
@@ -124,49 +116,6 @@ public class DemoDataSeeder implements ApplicationRunner {
                 .accountType(Account.AccountType.CHECKING)
                 .build();
         return accountRepository.save(account);
-    }
-
-    /** Funds the account once through the ledger, like a real opening deposit. */
-    private void ensureOpeningDeposit(User user, Account account) {
-        if (openingBalance == null || openingBalance.signum() <= 0) {
-            return;
-        }
-        String key = OPENING_DEPOSIT_KEY_PREFIX + account.getAccountNumber();
-        if (transactionRepository.findByIdempotencyKey(key).isPresent()) {
-            return;
-        }
-
-        LocalDateTime now = LocalDateTime.now();
-        Transaction deposit = Transaction.builder()
-                .idempotencyKey(key)
-                .fromAccount(null)
-                .toAccount(account)
-                .amount(openingBalance)
-                .currency(account.getCurrency())
-                .status(Transaction.TransactionStatus.COMPLETED)
-                .description("Opening deposit (demo account)")
-                .initiatedBy(user)
-                .createdAt(now)
-                .completedAt(now)
-                .build();
-        deposit = transactionRepository.save(deposit);
-
-        BigDecimal currentBalance = ledgerEntryRepository.sumAmountByAccountIdAndEntryType(
-                        account.getId(), LedgerEntry.EntryType.CREDIT)
-                .subtract(ledgerEntryRepository.sumAmountByAccountIdAndEntryType(
-                        account.getId(), LedgerEntry.EntryType.DEBIT));
-
-        LedgerEntry credit = LedgerEntry.builder()
-                .transaction(deposit)
-                .account(account)
-                .entryType(LedgerEntry.EntryType.CREDIT)
-                .amount(openingBalance)
-                .balanceAfter(currentBalance.add(openingBalance))
-                .createdAt(now)
-                .build();
-        ledgerEntryRepository.save(credit);
-        log.info("Opening deposit of {} {} posted to demo account {}",
-                openingBalance, account.getCurrency(), account.getAccountNumber());
     }
 
     private String uniqueAccountNumber() {

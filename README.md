@@ -108,16 +108,13 @@ npm run dev
 # Starts on http://localhost:5173
 ```
 
-### Demo Accounts
-Created automatically on startup, already KYC-verified and funded with a 25,000 USD opening deposit
-posted through the ledger. No SQL needed.
-
-| Role | Email | Password |
-|------|-------|----------|
-| Customer | `adithyan@novis.com` | `Demo1234!` |
-| Admin | `admin@novis.com` | `Admin1234!` locally; in production, the value of `DEMO_ADMIN_PASSWORD` |
-
-Configure with the `DEMO_*` environment variables in `application.yml`, or disable with `DEMO_SEED_ENABLED=false`.
+### Accounts
+- **Customers** register in the app. Each new account gets a 1,000 USD welcome deposit posted through the ledger
+  (`WELCOME_DEPOSIT`, 0 disables it). Transfers unlock once an admin approves the customer's KYC documents.
+- **Admin** (`admin@novis.com`) is created on startup with KYC verified. Locally the password is `Admin1234!`;
+  in production it is whatever you set in `DEMO_ADMIN_PASSWORD`.
+- Running locally also creates a sample customer, `adithyan@novis.com` / `Demo1234!`. Production does not,
+  unless `DEMO_CUSTOMER_EMAIL` and `DEMO_CUSTOMER_PASSWORD` are set.
 
 ### Deploying
 See [docs/deployment.md](docs/deployment.md) (Render + Neon Postgres + Vercel, all free tier).

@@ -1,5 +1,9 @@
 package com.novis.auth.service;
 
+import com.novis.transaction.service.OpeningDepositService;
+import org.springframework.beans.factory.annotation.Value;
+import java.math.BigDecimal;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -46,6 +50,11 @@ public class AuthService implements UserDetailsService {
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
     private final AuditService auditService;
+    private final OpeningDepositService openingDepositService;
+
+    // Welcome deposit for every new account, so new customers can use transfers right away. 0 disables it.
+    @Value("${novis.accounts.welcome-deposit:1000}")
+    private BigDecimal welcomeDeposit = new BigDecimal("1000");
 
     @Transactional
     public void register(RegisterRequest request, HttpServletRequest httpServletRequest) {
@@ -69,6 +78,7 @@ public class AuthService implements UserDetailsService {
                 .accountType(Account.AccountType.CHECKING)
                 .build();
         accountRepository.save(account);
+        openingDepositService.postOpeningDeposit(user, account, welcomeDeposit, "Welcome deposit");
 
         auditService.log(user.getId(), "REGISTER", "User", user.getId(), "User registered", httpServletRequest);
     }
@@ -174,7 +184,7 @@ public class AuthService implements UserDetailsService {
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
     }
 
-    public AuthService(UserRepository userRepository, AccountRepository accountRepository, RefreshTokenRepository refreshTokenRepository, PasswordEncoder passwordEncoder, JwtService jwtService, @Lazy AuthenticationManager authenticationManager, AuditService auditService) {
+    public AuthService(UserRepository userRepository, AccountRepository accountRepository, RefreshTokenRepository refreshTokenRepository, PasswordEncoder passwordEncoder, JwtService jwtService, @Lazy AuthenticationManager authenticationManager, AuditService auditService, OpeningDepositService openingDepositService) {
         this.userRepository = userRepository;
         this.accountRepository = accountRepository;
         this.refreshTokenRepository = refreshTokenRepository;
@@ -182,5 +192,6 @@ public class AuthService implements UserDetailsService {
         this.jwtService = jwtService;
         this.authenticationManager = authenticationManager;
         this.auditService = auditService;
+        this.openingDepositService = openingDepositService;
     }
 }
