@@ -4,6 +4,39 @@ import { getMyProfile, updateMyProfile, changePassword } from '../../api/users';
 import { getMyAccounts } from '../../api/accounts';
 import { Link } from 'react-router-dom';
 
+// Full account number with a copy button, so users can share where to send money.
+const AccountNumber: React.FC<{ value?: string }> = ({ value }) => {
+  const [copied, setCopied] = useState(false);
+  if (!value) return null;
+  const grouped = value.replace(/(\d{4})(?=\d)/g, '$1 ');
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      const el = document.createElement('textarea');
+      el.value = value;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <div className="flex items-center gap-3 mt-1">
+      <p className="text-lg font-mono font-semibold text-slate-900 select-all">{grouped}</p>
+      <button
+        type="button"
+        onClick={copy}
+        className="text-xs font-medium px-2 py-1 rounded-md border border-slate-300 text-slate-700 hover:bg-white"
+      >
+        {copied ? 'Copied ✓' : 'Copy'}
+      </button>
+    </div>
+  );
+};
+
 const ROLE_COLORS: Record<string, string> = {
   ADMIN: 'bg-purple-100 text-purple-800',
   CUSTOMER: 'bg-blue-100 text-blue-800',
@@ -128,7 +161,8 @@ export const ProfilePage = () => {
             {accounts.map(acc => (
               <div key={acc.id} className="bg-slate-50 rounded-lg p-4 border border-slate-100">
                 <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">{acc.accountType}</p>
-                <p className="text-lg font-mono font-semibold text-slate-900 mt-1">•••• {acc.accountNumber?.slice(-4)}</p>
+                <AccountNumber value={acc.accountNumber} />
+                <p className="text-xs text-slate-500 mt-1">Share this number to receive transfers.</p>
                 <div className="flex items-center justify-between mt-2">
                   <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${acc.status === 'ACTIVE' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>{acc.status}</span>
                   <span className="text-sm font-semibold text-slate-700">${(acc.balance ?? 0).toFixed(2)} {acc.currency}</span>
