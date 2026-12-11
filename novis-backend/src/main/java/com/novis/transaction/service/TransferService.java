@@ -1,5 +1,7 @@
 package com.novis.transaction.service;
 
+import com.novis.common.exception.BadRequestException;
+
 import com.novis.account.entity.Account;
 import com.novis.account.repository.AccountRepository;
 import com.novis.audit.service.AuditService;
@@ -44,8 +46,18 @@ public class TransferService {
 
             Account fromAccount = accountRepository.findByIdForUpdate(req.fromAccountId())
                     .orElseThrow(() -> new ResourceNotFoundException("From account not found"));
-            Account toAccount = accountRepository.findById(req.toAccountId())
-                    .orElseThrow(() -> new ResourceNotFoundException("To account not found"));
+            Account toAccount = resolveRecipient(req);
+            if (toAccount.getId().equals(fromAccount.getId())) {
+                throw new BadRequestException("You can't transfer money to the same account");
+            }
+            if (toAccount.getStatus() != Account.AccountStatus.ACTIVE) {
+                throw new BadRequestException("The recipient account is not active");
+            }
+            // Amounts are stored to the cent; converted currencies can arrive with many decimals.
+            BigDecimal amount = req.amount().setScale(2, java.math.RoundingMode.HALF_UP);
+            if (amount.signum() <= 0) {
+                throw new BadRequestException("Amount must be at least 0.01");
+            }
 
             if (!fromAccount.getUser().getId().equals(userId)) {
                 throw new UnauthorizedException("You do not own the from account");
@@ -55,7 +67,7 @@ public class TransferService {
             }
 
             BigDecimal fromBalance = ledgerService.getBalance(fromAccount.getId());
-            if (fromBalance.compareTo(req.amount()) < 0) {
+            if (fromBalance.compareTo(amount) < 0) {
                 throw new InsufficientFundsException("Insufficient funds");
             }
             BigDecimal toBalance = ledgerService.getBalance(toAccount.getId());
@@ -64,7 +76,7 @@ public class TransferService {
                     .idempotencyKey(idempotencyKey)
                     .fromAccount(fromAccount)
                     .toAccount(toAccount)
-                    .amount(req.amount())
+                    .amount(amount)
                     .currency(req.currency())
                     .description(req.description())
                     .initiatedBy(user)
@@ -108,5 +120,16 @@ public class TransferService {
         this.userRepository = userRepository;
         this.fraudRuleEngine = fraudRuleEngine;
         this.auditService = auditService;
+    }
+
+    /** Finds the recipient by account number (what users type) or, for API clients, by internal id. */
+    private Account resolveRecipient(TransferRequest req) {
+        if (req.toAccountNumber() != null && !req.toAccountNumber().isBlank()) {
+            String number = req.toAccountNumber().replaceAll("[\\s-]", "");
+            return accountRepository.findByAccountNumber(number)
+                    .orElseThrow(() -> new ResourceNotFoundException("No account found with number " + number));
+        }
+        return accountRepository.findById(req.toAccountId())
+                .orElseThrow(() -> new ResourceNotFoundException("Recipient account not found"));
     }
 }
