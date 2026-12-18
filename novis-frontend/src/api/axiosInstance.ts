@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { tokenStore } from './tokenStore';
 
 // In production (Vercel), VITE_API_BASE_URL is set to the Render backend URL.
 // In dev, Vite's proxy forwards /api → localhost:8080.
@@ -12,7 +13,7 @@ const axiosInstance = axios.create({
 });
 
 axiosInstance.interceptors.request.use((config) => {
-  const token = localStorage.getItem('accessToken');
+  const token = tokenStore.getAccess();
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -25,18 +26,16 @@ axiosInstance.interceptors.response.use(
     const originalRequest = error.config;
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
-      const refreshToken = localStorage.getItem('refreshToken');
+      const refreshToken = tokenStore.getRefresh();
       if (refreshToken) {
         try {
           const res = await axios.post(`${BASE_URL}/auth/refresh`, { refreshToken });
           const { accessToken, refreshToken: newRefreshToken } = res.data.data;
-          localStorage.setItem('accessToken', accessToken);
-          localStorage.setItem('refreshToken', newRefreshToken);
+          tokenStore.set(accessToken, newRefreshToken);
           originalRequest.headers.Authorization = `Bearer ${accessToken}`;
           return axiosInstance(originalRequest);
         } catch (err) {
-          localStorage.removeItem('accessToken');
-          localStorage.removeItem('refreshToken');
+          tokenStore.clear();
           window.location.href = '/login';
           return Promise.reject(err);
         }

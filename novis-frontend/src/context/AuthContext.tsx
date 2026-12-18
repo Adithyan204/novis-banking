@@ -1,5 +1,6 @@
 import React, { createContext, useState, useEffect, ReactNode } from 'react';
 import { User } from '../types';
+import { tokenStore } from '../api/tokenStore';
 
 interface AuthContextType {
   user: User | null;
@@ -17,7 +18,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem('accessToken');
+    const token = tokenStore.getAccess();
     if (token) {
       try {
         const payload = JSON.parse(atob(token.split('.')[1]));
@@ -30,16 +31,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           mfaEnabled: payload.mfaEnabled || false,
         });
       } catch (e) {
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
+        tokenStore.clear();
       }
     }
     setIsLoading(false);
   }, []);
 
   const login = (token: string, refresh: string) => {
-    localStorage.setItem('accessToken', token);
-    localStorage.setItem('refreshToken', refresh);
+    tokenStore.set(token, refresh);
     try {
       const payload = JSON.parse(atob(token.split('.')[1]));
       setUser(payload.user || {
@@ -56,8 +55,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const logout = () => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
+    tokenStore.clear();
     setUser(null);
   };
 
