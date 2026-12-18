@@ -10,5 +10,7 @@ import java.util.Optional;
 @Repository
 public interface FraudFlagRepository extends JpaRepository<FraudFlag, Long> {
     List<FraudFlag> findByStatus(FraudFlag.FlagStatus status);
+
+    List<FraudFlag> findByTransactionIdIn(java.util.Collection<Long> transactionIds);
     Optional<FraudFlag> findByTransactionId(Long transactionId);
 }

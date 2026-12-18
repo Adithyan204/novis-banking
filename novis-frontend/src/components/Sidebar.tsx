@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Shield, LayoutDashboard, Send, FileCheck, Users, AlertTriangle, FileSpreadsheet, LogOut, History, Bell, Wallet } from 'lucide-react';
+import { Shield, LayoutDashboard, Send, FileCheck, Users, AlertTriangle, FileSpreadsheet, LogOut, History, Bell, Wallet, ArrowLeftRight } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
 export const Sidebar: React.FC = () => {
@@ -17,6 +17,7 @@ export const Sidebar: React.FC = () => {
   ];
 
   const adminItems = [
+    { name: 'All Transactions', path: '/admin/transactions',   icon: ArrowLeftRight },
     { name: 'KYC Queue',       path: '/admin/kyc',             icon: Users },
     { name: 'Fraud Flags',     path: '/admin/fraud',           icon: AlertTriangle },
     { name: 'Reconciliation',  path: '/admin/reconciliation',  icon: FileSpreadsheet },

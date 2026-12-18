@@ -11,6 +11,7 @@ import { KycPage } from '../features/kyc/KycPage';
 import { KycQueuePage } from '../features/admin/KycQueuePage';
 import { FraudFlagsPage } from '../features/admin/FraudFlagsPage';
 import { ReconciliationPage } from '../features/admin/ReconciliationPage';
+import { AllTransactionsPage } from '../features/admin/AllTransactionsPage';
 import { ProfilePage } from '../features/profile/ProfilePage';
 import { TransactionsPage } from '../features/transactions/TransactionsPage';
 import { NotificationsPage } from '../features/notifications/NotificationsPage';
@@ -38,6 +39,7 @@ export const AppRouter = () => {
         <Route path="/admin/kyc"            element={<KycQueuePage />} />
         <Route path="/admin/fraud"          element={<FraudFlagsPage />} />
         <Route path="/admin/reconciliation" element={<ReconciliationPage />} />
+        <Route path="/admin/transactions"   element={<AllTransactionsPage />} />
       </Route>
     </Routes>
   );
