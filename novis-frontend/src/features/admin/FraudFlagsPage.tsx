@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { getFraudFlags, resolveFlag } from '../../api/admin';
+import { Alert } from '../../components/Alert';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/Table';
 import { Button } from '../../components/Button';
 import { Badge } from '../../components/Badge';
@@ -11,6 +12,7 @@ export const FraudFlagsPage = () => {
   const [flags, setFlags] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedFlag, setSelectedFlag] = useState<number | null>(null);
+  const [resolveError, setResolveError] = useState('');
   const [actionType, setActionType] = useState<'APPROVE' | 'REJECT' | null>(null);
   const [reviewNote, setReviewNote] = useState('');
 
@@ -31,13 +33,15 @@ export const FraudFlagsPage = () => {
 
   const handleResolve = async () => {
     if (!selectedFlag || !actionType) return;
+    setResolveError('');
     try {
       await resolveFlag(selectedFlag, { action: actionType, reviewNote });
       setSelectedFlag(null);
       setReviewNote('');
       fetchFlags();
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      setResolveError(err.response?.data?.message || 'Could not resolve this flag. Please try again.');
+      setSelectedFlag(null);
     }
   };
 
@@ -46,6 +50,7 @@ export const FraudFlagsPage = () => {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-slate-900">Fraud Flags Review</h1>
+      {resolveError && <Alert variant="danger">{resolveError}</Alert>}
       <Table>
         <TableHeader>
           <TableRow>

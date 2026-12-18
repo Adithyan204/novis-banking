@@ -4,6 +4,10 @@ import com.novis.admin.dto.ReconciliationReport;
 import com.novis.audit.entity.AuditLog;
 import com.novis.audit.repository.AuditLogRepository;
 import com.novis.auth.entity.User;
+import com.novis.account.entity.Account;
+import com.novis.account.repository.AccountRepository;
+import com.novis.common.exception.BadRequestException;
+import com.novis.common.exception.ResourceNotFoundException;
 import com.novis.common.response.ApiResponse;
 import com.novis.fraud.dto.FraudFlagResponse;
 import com.novis.fraud.dto.ResolveFlagRequest;
@@ -22,8 +26,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -39,6 +45,7 @@ public class AdminController {
     private final LedgerService ledgerService;
     private final AuditLogRepository auditLogRepository;
     private final ReconciliationJob reconciliationJob;
+    private final AccountRepository accountRepository;
 
     @GetMapping("/kyc/pending")
     public ResponseEntity<ApiResponse<List<KycDocumentResponse>>> getPendingKyc() {
@@ -64,28 +71,71 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success(responses));
     }
 
+    /**
+     * Approve or reject a held transfer. Accepts APPROVE/APPROVED and REJECT/REJECTED.
+     * All pending flags on the same transaction are decided together, a decision can't be
+     * made twice, and approval re-checks the sender's balance under a row lock, so money is
+     * never posted twice and an account can't be overdrawn by a late approval.
+     */
     @PostMapping("/fraud/flags/{id}/resolve")
+    @Transactional
     public ResponseEntity<ApiResponse<Void>> resolveFraudFlag(@PathVariable Long id, @RequestBody ResolveFlagRequest request, @AuthenticationPrincipal User admin) {
-        FraudFlag flag = fraudFlagRepository.findById(id).orElseThrow();
+        FraudFlag flag = fraudFlagRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Fraud flag not found"));
+        if (flag.getStatus() != FraudFlag.FlagStatus.PENDING_REVIEW) {
+            throw new BadRequestException("This flag was already " + flag.getStatus().name().toLowerCase());
+        }
+
+        String action = request.action() == null ? "" : request.action().trim().toUpperCase();
+        boolean approve;
+        if (action.equals("APPROVE") || action.equals("APPROVED")) {
+            approve = true;
+        } else if (action.equals("REJECT") || action.equals("REJECTED")) {
+            approve = false;
+        } else {
+            throw new BadRequestException("Action must be APPROVE or REJECT");
+        }
+
         Transaction transaction = flag.getTransaction();
+        if (transaction.getStatus() != Transaction.TransactionStatus.FLAGGED
+                && transaction.getStatus() != Transaction.TransactionStatus.PENDING) {
+            throw new BadRequestException("Transaction #" + transaction.getId() + " is already " + transaction.getStatus().name().toLowerCase());
+        }
 
-        flag.setStatus(FraudFlag.FlagStatus.valueOf(request.action().toUpperCase()));
-        flag.setReviewNote(request.reviewNote());
-        flag.setReviewedBy(admin);
-        flag.setReviewedAt(LocalDateTime.now());
-        fraudFlagRepository.save(flag);
-
-        if ("APPROVED".equalsIgnoreCase(request.action())) {
+        if (approve) {
+            Account from = accountRepository.findByIdForUpdate(transaction.getFromAccount().getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Sender account not found"));
+            BigDecimal fromBalance = ledgerService.getBalance(from.getId());
+            if (fromBalance.compareTo(transaction.getAmount()) < 0) {
+                throw new BadRequestException("The sender no longer has enough funds (balance " + fromBalance.setScale(2, java.math.RoundingMode.HALF_UP)
+                        + "). Reject this transfer instead.");
+            }
+            BigDecimal toBalance = ledgerService.getBalance(transaction.getToAccount().getId());
+            ledgerService.createLedgerEntries(transaction, fromBalance, toBalance);
             transaction.setStatus(Transaction.TransactionStatus.COMPLETED);
             transaction.setCompletedAt(LocalDateTime.now());
-            // Need fromBalance and toBalance, but for simplicity in resolve:
-            ledgerService.createLedgerEntries(transaction, ledgerService.getBalance(transaction.getFromAccount().getId()), ledgerService.getBalance(transaction.getToAccount().getId()));
         } else {
             transaction.setStatus(Transaction.TransactionStatus.FAILED);
         }
         transactionRepository.save(transaction);
 
-        return ResponseEntity.ok(ApiResponse.success("Fraud flag resolved", null));
+        // Decide every pending flag on this transaction the same way.
+        FraudFlag.FlagStatus decision = approve ? FraudFlag.FlagStatus.APPROVED : FraudFlag.FlagStatus.REJECTED;
+        List<FraudFlag> siblings = fraudFlagRepository.findByStatus(FraudFlag.FlagStatus.PENDING_REVIEW).stream()
+                .filter(f -> f.getTransaction().getId().equals(transaction.getId()))
+                .collect(Collectors.toList());
+        if (siblings.stream().noneMatch(f -> f.getId().equals(flag.getId()))) {
+            siblings.add(flag);
+        }
+        for (FraudFlag f : siblings) {
+            f.setStatus(decision);
+            f.setReviewNote(request.reviewNote());
+            f.setReviewedBy(admin);
+            f.setReviewedAt(LocalDateTime.now());
+            fraudFlagRepository.save(f);
+        }
+
+        return ResponseEntity.ok(ApiResponse.success(approve ? "Transfer approved and posted" : "Transfer rejected", null));
     }
 
     @GetMapping("/reconciliation")
@@ -105,7 +155,7 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success(logs));
     }
 
-    public AdminController(KycDocumentRepository kycDocumentRepository, KycService kycService, FraudFlagRepository fraudFlagRepository, TransactionRepository transactionRepository, LedgerService ledgerService, AuditLogRepository auditLogRepository, ReconciliationJob reconciliationJob) {
+    public AdminController(KycDocumentRepository kycDocumentRepository, KycService kycService, FraudFlagRepository fraudFlagRepository, TransactionRepository transactionRepository, LedgerService ledgerService, AuditLogRepository auditLogRepository, ReconciliationJob reconciliationJob, AccountRepository accountRepository) {
         this.kycDocumentRepository = kycDocumentRepository;
         this.kycService = kycService;
         this.fraudFlagRepository = fraudFlagRepository;
@@ -113,5 +163,6 @@ public class AdminController {
         this.ledgerService = ledgerService;
         this.auditLogRepository = auditLogRepository;
         this.reconciliationJob = reconciliationJob;
+        this.accountRepository = accountRepository;
     }
 }
