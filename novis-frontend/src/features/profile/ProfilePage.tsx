@@ -71,17 +71,35 @@ export const ProfilePage = () => {
   const [pwError, setPwError] = useState('');
   const [pwSaving, setPwSaving] = useState(false);
 
+  const [loadError, setLoadError] = useState('');
+
   useEffect(() => {
-    Promise.all([getMyProfile(), getMyAccounts()])
-      .then(([profileRes, accountsRes]) => {
-        const p = profileRes.data.data;
+    // Load the profile and the accounts separately so one failure doesn't blank the other,
+    // and say so instead of silently showing a half-empty page.
+    const problems: string[] = [];
+    const profileReq = getMyProfile()
+      .then((res) => {
+        const p = res.data.data;
         setProfile(p);
-        setFullName(p.fullName);
-        const accs = accountsRes?.data?.data;
+        setFullName(p?.fullName ?? '');
+      })
+      .catch((err) => {
+        problems.push(err.response?.data?.message || 'your profile details');
+        setFullName(user?.fullName ?? '');
+      });
+    const accountsReq = getMyAccounts()
+      .then((res) => {
+        const accs = res?.data?.data;
         setAccounts(Array.isArray(accs) ? accs : []);
       })
-      .catch(console.error)
-      .finally(() => setLoading(false));
+      .catch((err) => problems.push(err.response?.data?.message || 'your accounts'));
+    Promise.all([profileReq, accountsReq]).finally(() => {
+      if (problems.length > 0) {
+        setLoadError(`Some details couldn't be loaded (${problems.join('; ')}). Refresh the page to try again.`);
+      }
+      setLoading(false);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleNameSave = async (e: React.FormEvent) => {
@@ -135,6 +153,9 @@ export const ProfilePage = () => {
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <h1 className="text-2xl font-bold text-slate-900">My Profile</h1>
+      {loadError && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{loadError}</div>
+      )}
 
       {/* Identity Card */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">

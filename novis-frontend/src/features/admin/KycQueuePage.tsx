@@ -5,19 +5,22 @@ import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
 import { Input } from '../../components/Input';
 import { Spinner } from '../../components/Spinner';
+import { Alert } from '../../components/Alert';
 
 export const KycQueuePage = () => {
   const [documents, setDocuments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedDoc, setSelectedDoc] = useState<number | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   const fetchDocs = async () => {
     try {
       const res = await getPendingKyc();
-      setDocuments(res.data.data);
-    } catch (err) {
-      console.error(err);
+      setDocuments(Array.isArray(res.data.data) ? res.data.data : []);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Could not load the KYC queue.');
     } finally {
       setLoading(false);
     }
@@ -28,13 +31,19 @@ export const KycQueuePage = () => {
   }, []);
 
   const handleAction = async (id: number, action: string, reason?: string) => {
+    setError('');
+    setNotice('');
     try {
       await reviewKyc(id, { action, rejectionReason: reason });
       setSelectedDoc(null);
       setRejectReason('');
+      setNotice(action === 'APPROVE'
+        ? 'Document approved. The customer is verified once they have no other documents waiting.'
+        : 'Document rejected.');
       fetchDocs();
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Could not review this document. Please try again.');
+      setSelectedDoc(null);
     }
   };
 
@@ -43,6 +52,8 @@ export const KycQueuePage = () => {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-slate-900">KYC Review Queue</h1>
+      {error && <Alert variant="danger">{error}</Alert>}
+      {notice && <Alert variant="success">{notice}</Alert>}
       <Table>
         <TableHeader>
           <TableRow>

@@ -1,15 +1,16 @@
-import axios from 'axios';
+import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { tokenStore } from './tokenStore';
 
-// In production (Vercel), VITE_API_BASE_URL is set to the Render backend URL.
-// In dev, Vite's proxy forwards /api → localhost:8080.
+// In production, VITE_API_BASE_URL can point at the Render backend; otherwise /api is used
+// (Vite's dev proxy locally, vercel.json's rewrite on Vercel).
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+
+/** Fired after the login is renewed so AuthContext can re-read the user (e.g. new KYC status). */
+export const TOKENS_UPDATED_EVENT = 'novis:tokens-updated';
 
 const axiosInstance = axios.create({
   baseURL: BASE_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  headers: { 'Content-Type': 'application/json' },
 });
 
 axiosInstance.interceptors.request.use((config) => {
@@ -18,27 +19,50 @@ axiosInstance.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
-}, (error) => Promise.reject(error));
+});
+
+// One refresh at a time: if several requests fail together, they all wait for the same renewal.
+let refreshing: Promise<string> | null = null;
+
+const refreshAccessToken = (): Promise<string> => {
+  if (!refreshing) {
+    const refreshToken = tokenStore.getRefresh();
+    refreshing = (refreshToken
+      ? axios.post(`${BASE_URL}/auth/refresh`, { refreshToken }).then((res) => {
+          const { accessToken, refreshToken: newRefresh } = res.data.data;
+          tokenStore.set(accessToken, newRefresh || refreshToken);
+          window.dispatchEvent(new Event(TOKENS_UPDATED_EVENT));
+          return accessToken as string;
+        })
+      : Promise.reject(new Error('No refresh token'))
+    ).finally(() => {
+      refreshing = null;
+    });
+  }
+  return refreshing;
+};
+
+const sendToLogin = () => {
+  tokenStore.clear();
+  if (!window.location.pathname.startsWith('/login')) {
+    window.location.href = '/login?expired=1';
+  }
+};
 
 axiosInstance.interceptors.response.use(
   (response) => response,
-  async (error) => {
-    const originalRequest = error.config;
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      originalRequest._retry = true;
-      const refreshToken = tokenStore.getRefresh();
-      if (refreshToken) {
-        try {
-          const res = await axios.post(`${BASE_URL}/auth/refresh`, { refreshToken });
-          const { accessToken, refreshToken: newRefreshToken } = res.data.data;
-          tokenStore.set(accessToken, newRefreshToken);
-          originalRequest.headers.Authorization = `Bearer ${accessToken}`;
-          return axiosInstance(originalRequest);
-        } catch (err) {
-          tokenStore.clear();
-          window.location.href = '/login';
-          return Promise.reject(err);
-        }
+  async (error: AxiosError) => {
+    const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
+    const isAuthCall = original?.url?.includes('/auth/');
+    if (error.response?.status === 401 && original && !original._retry && !isAuthCall) {
+      original._retry = true;
+      try {
+        const accessToken = await refreshAccessToken();
+        original.headers.Authorization = `Bearer ${accessToken}`;
+        return axiosInstance(original);
+      } catch (refreshError) {
+        sendToLogin();
+        return Promise.reject(refreshError);
       }
     }
     return Promise.reject(error);

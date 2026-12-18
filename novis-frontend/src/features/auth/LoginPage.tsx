@@ -11,6 +11,7 @@ export const LoginPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const sessionExpired = new URLSearchParams(window.location.search).get('expired') === '1';
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { login } = useAuth();
@@ -47,6 +48,7 @@ export const LoginPage = () => {
           <h2 className="mt-6 text-3xl font-extrabold text-slate-900">Sign in to Novis</h2>
         </div>
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+          {sessionExpired && !error && <Alert variant="info">Your session expired. Please sign in again.</Alert>}
           {error && <Alert variant="danger">{error}</Alert>}
           <div className="space-y-4">
             <Input label="Email address" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />

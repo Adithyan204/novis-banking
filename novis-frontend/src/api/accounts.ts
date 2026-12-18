@@ -11,4 +11,5 @@ export const getMyAccounts = () =>
     return res;
   });
 export const getAccountById = (id: number) => axiosInstance.get(`/accounts/${id}`);
-export const getAccountTransactions = (id: number, page = 0) => axiosInstance.get(`/accounts/${id}/transactions?page=${page}&size=20`);
+export const getAccountTransactions = (id: number, page = 0, size = 20) =>
+  axiosInstance.get(`/accounts/${id}/transactions?page=${page}&size=${size}`);

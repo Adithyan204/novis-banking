@@ -72,36 +72,57 @@ public class KycService {
         return new KycStatusResponse(userId, user.getKycStatus().name(), docResponses);
     }
 
+    /**
+     * Approve or reject an uploaded document. Accepts APPROVE/APPROVED and REJECT/REJECTED.
+     * A document can only be reviewed once. Approving makes the customer VERIFIED once none of
+     * their documents are still waiting for review; older rejected uploads don't block it.
+     */
     @Transactional
     public void reviewDocument(Long documentId, String action, String rejectionReason, Long adminId) {
-        KycDocument document = kycDocumentRepository.findById(documentId).orElseThrow();
-        User admin = userRepository.findById(adminId).orElseThrow();
+        String normalized = action == null ? "" : action.trim().toUpperCase();
+        boolean approve;
+        if (normalized.equals("APPROVE") || normalized.equals("APPROVED")) {
+            approve = true;
+        } else if (normalized.equals("REJECT") || normalized.equals("REJECTED")) {
+            approve = false;
+        } else {
+            throw new com.novis.common.exception.BadRequestException("Action must be APPROVE or REJECT");
+        }
+
+        KycDocument document = kycDocumentRepository.findById(documentId)
+                .orElseThrow(() -> new com.novis.common.exception.ResourceNotFoundException("Document not found"));
+        if (document.getStatus() != KycDocument.DocumentStatus.PENDING) {
+            throw new com.novis.common.exception.BadRequestException("This document was already " + document.getStatus().name().toLowerCase());
+        }
+        if (!approve && (rejectionReason == null || rejectionReason.isBlank())) {
+            throw new com.novis.common.exception.BadRequestException("Give a reason for rejecting the document");
+        }
+        User admin = userRepository.findById(adminId)
+                .orElseThrow(() -> new com.novis.common.exception.ResourceNotFoundException("Admin not found"));
         User user = document.getUser();
 
         document.setReviewedBy(admin);
         document.setReviewedAt(LocalDateTime.now());
 
-        if ("APPROVED".equalsIgnoreCase(action)) {
+        if (approve) {
             document.setStatus(KycDocument.DocumentStatus.APPROVED);
+            kycDocumentRepository.save(document);
+            boolean stillPending = kycDocumentRepository.findByUserId(user.getId()).stream()
+                    .anyMatch(d -> !d.getId().equals(document.getId()) && d.getStatus() == KycDocument.DocumentStatus.PENDING);
+            if (!stillPending) {
+                user.setKycStatus(User.KycStatus.VERIFIED);
+                userRepository.save(user);
+            }
             auditService.log(adminId, "KYC_APPROVED", "KycDocument", document.getId(), "Approved by admin", null);
         } else {
             document.setStatus(KycDocument.DocumentStatus.REJECTED);
             document.setRejectionReason(rejectionReason);
-            user.setKycStatus(User.KycStatus.REJECTED);
-            userRepository.save(user);
-            auditService.log(adminId, "KYC_REJECTED", "KycDocument", document.getId(), "Rejected: " + rejectionReason, null);
-        }
-
-        kycDocumentRepository.save(document);
-
-        // Check if all docs are approved to set user status
-        if ("APPROVED".equalsIgnoreCase(action)) {
-            List<KycDocument> allUserDocs = kycDocumentRepository.findByUserId(user.getId());
-            boolean allApproved = allUserDocs.stream().allMatch(d -> d.getStatus() == KycDocument.DocumentStatus.APPROVED);
-            if (allApproved && !allUserDocs.isEmpty()) {
-                user.setKycStatus(User.KycStatus.VERIFIED);
+            kycDocumentRepository.save(document);
+            if (user.getKycStatus() != User.KycStatus.VERIFIED) {
+                user.setKycStatus(User.KycStatus.REJECTED);
                 userRepository.save(user);
             }
+            auditService.log(adminId, "KYC_REJECTED", "KycDocument", document.getId(), "Rejected: " + rejectionReason, null);
         }
     }
 

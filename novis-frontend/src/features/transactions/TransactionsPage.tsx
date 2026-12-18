@@ -16,6 +16,7 @@ export const TransactionsPage = () => {
   const [loading, setLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [search, setSearch] = useState('');
+  const [error, setError] = useState('');
 
   useEffect(() => {
     getMyAccounts().then(res => {
@@ -23,20 +24,21 @@ export const TransactionsPage = () => {
       const arr = Array.isArray(accs) ? accs : [];
       setAccounts(arr);
       if (arr.length > 0) setSelectedAccountId(arr[0].id);
-    }).catch(console.error);
+    }).catch((err) => setError(err.response?.data?.message || 'Could not load your accounts. Please refresh the page.'));
   }, []);
 
   useEffect(() => {
     if (!selectedAccountId) return;
     setLoading(true);
-    getAccountTransactions(selectedAccountId)
+    setError('');
+    getAccountTransactions(selectedAccountId, 0, 100)
       .then(res => {
         const data = res?.data?.data;
         const txs = data?.content ?? (Array.isArray(data) ? data : []);
         setTransactions(txs);
         setFiltered(txs);
       })
-      .catch(console.error)
+      .catch((err) => setError(err.response?.data?.message || 'Could not load transactions. Please refresh the page.'))
       .finally(() => setLoading(false));
   }, [selectedAccountId]);
 
@@ -81,6 +83,8 @@ export const TransactionsPage = () => {
         </button>
       </div>
 
+      {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
+
       {/* Filters */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-wrap gap-3 items-center">
         {accounts.length > 1 && (
@@ -121,6 +125,7 @@ export const TransactionsPage = () => {
               <thead className="bg-slate-50 border-b border-slate-200">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-slate-500">Date</th>
+                  <th className="text-left px-4 py-3 font-medium text-slate-500">From / To</th>
                   <th className="text-left px-4 py-3 font-medium text-slate-500">Description</th>
                   <th className="text-right px-4 py-3 font-medium text-slate-500">Amount</th>
                   <th className="text-left px-4 py-3 font-medium text-slate-500">Status</th>
@@ -133,6 +138,16 @@ export const TransactionsPage = () => {
                   return (
                     <tr key={tx.id} className={`hover:bg-slate-50 transition-colors ${tx.status === 'FLAGGED' ? 'bg-red-50' : ''}`}>
                       <td className="px-4 py-3 text-slate-500 whitespace-nowrap">{new Date(tx.createdAt).toLocaleString()}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        {tx.counterpartyName || tx.counterpartyAccount ? (
+                          <div>
+                            <p className="text-slate-900">{isCredit ? 'From ' : 'To '}{tx.counterpartyName ?? 'Account'}</p>
+                            {tx.counterpartyAccount && <p className="text-xs text-slate-500 font-mono">{tx.counterpartyAccount}</p>}
+                          </div>
+                        ) : (
+                          <span className="text-slate-500">{tx.source ?? 'Deposit'}</span>
+                        )}
+                      </td>
                       <td className="px-4 py-3 font-medium text-slate-900 max-w-xs truncate">{tx.description || '—'}</td>
                       <td className={`px-4 py-3 text-right font-semibold whitespace-nowrap ${isCredit ? 'text-green-600' : 'text-slate-900'}`}>
                         {isCredit ? '+' : '-'}${tx.amount?.toFixed(2)} {tx.currency}

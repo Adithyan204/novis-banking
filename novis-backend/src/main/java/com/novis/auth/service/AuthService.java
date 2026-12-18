@@ -124,22 +124,27 @@ public class AuthService implements UserDetailsService {
 
     @Transactional
     public TokenResponse refreshToken(String refreshTokenStr) {
-        String email = jwtService.extractUsername(refreshTokenStr);
+        String email;
+        try {
+            email = jwtService.extractUsername(refreshTokenStr);
+        } catch (io.jsonwebtoken.JwtException | IllegalArgumentException e) {
+            throw new com.novis.common.exception.SessionExpiredException("Your session has expired. Please sign in again.");
+        }
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         if (jwtService.isTokenValid(refreshTokenStr, user)) {
             RefreshToken refreshToken = refreshTokenRepository.findByToken(refreshTokenStr)
-                    .orElseThrow(() -> new UnauthorizedException("Invalid refresh token"));
+                    .orElseThrow(() -> new com.novis.common.exception.SessionExpiredException("Your session has expired. Please sign in again."));
 
             if (refreshToken.isRevoked() || refreshToken.getExpiresAt().isBefore(LocalDateTime.now())) {
-                throw new UnauthorizedException("Invalid or expired refresh token");
+                throw new com.novis.common.exception.SessionExpiredException("Your session has expired. Please sign in again.");
             }
 
             String accessToken = jwtService.generateAccessToken(user, user.getId(), user.getRole().name());
             return new TokenResponse(accessToken, refreshTokenStr, false, null);
         }
-        throw new UnauthorizedException("Invalid token");
+        throw new com.novis.common.exception.SessionExpiredException("Your session has expired. Please sign in again.");
     }
 
     @Transactional
